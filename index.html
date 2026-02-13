@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fragrance Collection Tracker</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+                'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+                sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Simple SVG icons
+        const Camera = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+        );
+        
+        const Plus = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+        );
+        
+        const X = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        );
+        
+        const Star = ({ className }) => (
+            <svg className={className} fill="currentColor" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+            </svg>
+        );
+        
+        const Trash2 = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+        );
+        
+        const Edit2 = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+        );
+        
+        const Search = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+        );
+
+        // LocalStorage-based storage API
+        window.storage = {
+            async get(key) {
+                try {
+                    const value = localStorage.getItem(key);
+                    return value ? { key, value, shared: false } : null;
+                } catch (error) {
+                    console.error('Storage get error:', error);
+                    throw error;
+                }
+            },
+            async set(key, value) {
+                try {
+                    localStorage.setItem(key, value);
+                    return { key, value, shared: false };
+                } catch (error) {
+                    console.error('Storage set error:', error);
+                    throw error;
+                }
+            },
+            async delete(key) {
+                try {
+                    localStorage.removeItem(key);
+                    return { key, deleted: true, shared: false };
+                } catch (error) {
+                    console.error('Storage delete error:', error);
+                    throw error;
+                }
+            },
+            async list(prefix) {
+                try {
+                    const keys = [];
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const key = localStorage.key(i);
+                        if (key && key.startsWith(prefix)) {
+                            keys.push(key);
+                        }
+                    }
+                    return { keys, prefix, shared: false };
+                } catch (error) {
+                    console.error('Storage list error:', error);
+                    throw error;
+                }
+            }
+        };
+
+function PerfumeTracker() {
+  const [samples, setSamples] = useState([]);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [viewingSample, setViewingSample] = useState(null);
+  const [showInventory, setShowInventory] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // Load samples on mount
+  useEffect(() => {
+    loadSamples();
+  }, []);
+
+  // Scroll to top when showing form
+  useEffect(() => {
+    if (showAddForm) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [showAddForm]);
+
+  const loadSamples = async () => {
+    try {
+      const keys = await window.storage.list('sample:');
+      if (keys && keys.keys) {
+        const loadedSamples = [];
+        for (const key of keys.keys) {
+          try {
+            const result = await window.storage.get(key);
+            if (result && result.value) {
+              const sample = JSON.parse(result.value);
+              console.log('Loaded sample:', sample.brand, sample.name, 'has photo:', !!sample.photo, 'photo length:', sample.photo?.length);
+              loadedSamples.push(sample);
+            }
+          } catch (error) {
+            console.log('Key not found:', key);
+          }
+        }
+        setSamples(loadedSamples.sort((a, b) => b.dateAdded - a.dateAdded));
+      }
+    } catch (error) {
+      console.error('Error loading samples:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveSample = async (sample) => {
+    console.log('saveSample called with:', sample);
+    try {
+      console.log('Attempting to save to storage...');
+      const result = await window.storage.set(`sample:${sample.id}`, JSON.stringify(sample));
+      console.log('Storage set result:', result);
+      
+      console.log('Reloading samples...');
+      await loadSamples();
+      console.log('Samples reloaded');
+      
+      return true;
+    } catch (error) {
+      console.error('Error saving sample:', error);
+      alert('Failed to save sample: ' + error.message);
+      return false;
+    }
+  };
+
+  const deleteSample = async (id) => {
+    if (confirm('Are you sure you want to delete this sample?')) {
+      try {
+        await window.storage.delete(`sample:${id}`);
+        await loadSamples();
+        if (viewingSample?.id === id) {
+          setViewingSample(null);
+        }
+      } catch (error) {
+        console.error('Error deleting sample:', error);
+      }
+    }
+  };
+
+  const filteredSamples = samples.filter(s => 
+    s.brand.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (s.notes && s.notes.toLowerCase().includes(searchTerm.toLowerCase())) ||
+    (s.scentProfile && s.scentProfile.toLowerCase().includes(searchTerm.toLowerCase())) ||
+    (s.country && s.country.toLowerCase().includes(searchTerm.toLowerCase())) ||
+    (s.dupes && s.dupes.toLowerCase().includes(searchTerm.toLowerCase()))
+  );
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 flex items-center justify-center">
+        <div className="text-xl text-gray-600">Loading your collection...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 p-4">
+      <div className="max-w-6xl mx-auto">
+        {!showAddForm && !viewingSample && (
+          <header className="mb-8">
+            <h1 className="text-4xl font-bold text-gray-800 mb-2">Fragrance Collection</h1>
+            <p className="text-gray-600">Track and rate your perfume samples</p>
+            
+            <div className="flex gap-2 mt-4">
+              <button
+                onClick={() => setShowInventory(false)}
+                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                  !showInventory
+                    ? 'bg-purple-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                Gallery View
+              </button>
+              <button
+                onClick={() => setShowInventory(true)}
+                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                  showInventory
+                    ? 'bg-purple-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                Inventory List
+              </button>
+            </div>
+          </header>
+        )}
+
+        {!showAddForm && !viewingSample && (
+          <>
+            <div className="mb-6 flex gap-4 items-center">
+              <div className="flex-1 relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                <input
+                  type="text"
+                  placeholder="Search by brand, name, or notes..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                />
+              </div>
+              <button
+                onClick={() => setShowAddForm(true)}
+                className="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700 flex items-center gap-2 transition-colors"
+              >
+                <Plus className="w-5 h-5" />
+                Add Sample
+              </button>
+            </div>
+
+            {filteredSamples.length === 0 ? (
+              <div className="text-center py-12 bg-white rounded-lg shadow-sm">
+                <p className="text-gray-500 text-lg mb-4">
+                  {searchTerm ? 'No samples match your search' : 'No samples yet'}
+                </p>
+                {!searchTerm && (
+                  <button
+                    onClick={() => setShowAddForm(true)}
+                    className="text-purple-600 hover:text-purple-700 font-medium"
+                  >
+                    Add your first sample
+                  </button>
+                )}
+              </div>
+            ) : showInventory ? (
+              <InventoryTable
+                samples={filteredSamples}
+                onView={setViewingSample}
+                onEdit={(sample) => {
+                  setEditingId(sample.id);
+                  setShowAddForm(true);
+                }}
+                onDelete={deleteSample}
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredSamples.map(sample => (
+                  <SampleCard
+                    key={sample.id}
+                    sample={sample}
+                    onView={() => setViewingSample(sample)}
+                    onEdit={() => {
+                      setEditingId(sample.id);
+                      setShowAddForm(true);
+                    }}
+                    onDelete={() => deleteSample(sample.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {showAddForm && (
+          <div className="animate-fadeIn">
+            <SampleForm
+              sample={editingId ? samples.find(s => s.id === editingId) : null}
+              onSave={async (sample) => {
+                const success = await saveSample(sample);
+                if (success) {
+                  setShowAddForm(false);
+                  setEditingId(null);
+                  setShowInventory(true);
+                  // Show success message
+                  setTimeout(() => {
+                    alert('Sample saved successfully!');
+                  }, 100);
+                }
+              }}
+              onCancel={() => {
+                setShowAddForm(false);
+                setEditingId(null);
+              }}
+            />
+          </div>
+        )}
+
+        {viewingSample && (
+          <SampleDetail
+            sample={viewingSample}
+            onClose={() => setViewingSample(null)}
+            onEdit={() => {
+              setEditingId(viewingSample.id);
+              setViewingSample(null);
+              setShowAddForm(true);
+            }}
+            onDelete={() => deleteSample(viewingSample.id)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SampleCard({ sample, onView, onEdit, onDelete }) {
+  const avgRating = Object.values(sample.ratings).reduce((a, b) => a + b, 0) / Object.values(sample.ratings).length;
+
+  return (
+    <div 
+      className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+      onClick={onView}
+    >
+      {sample.photo && (
+        <div className="h-48 bg-gray-200 overflow-hidden">
+          <img 
+            src={sample.photo} 
+            alt={sample.name}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      )}
+      <div className="p-4">
+        <div className="flex justify-between items-start mb-2">
+          <div className="flex-1">
+            <h3 className="font-semibold text-lg text-gray-800">{sample.brand}</h3>
+            <p className="text-gray-600">{sample.name}</p>
+            {sample.country && (
+              <p className="text-xs text-gray-500 mt-1">{sample.country}</p>
+            )}
+          </div>
+          <div className="flex gap-1">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit();
+              }}
+              className="p-1 hover:bg-gray-100 rounded"
+            >
+              <Edit2 className="w-4 h-4 text-gray-600" />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              className="p-1 hover:bg-gray-100 rounded"
+            >
+              <Trash2 className="w-4 h-4 text-red-600" />
+            </button>
+          </div>
+        </div>
+        
+        <div className="flex items-center gap-1 mb-2">
+          {[...Array(5)].map((_, i) => (
+            <Star
+              key={i}
+              className={`w-4 h-4 ${i < Math.round(avgRating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+            />
+          ))}
+          <span className="text-sm text-gray-600 ml-1">({avgRating.toFixed(1)})</span>
+        </div>
+
+        <div className="flex flex-wrap gap-1 mb-2">
+          {sample.ownIt && (
+            <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">Own It</span>
+          )}
+          {sample.wantNext && (
+            <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">Want Next</span>
+          )}
+          {sample.buyAgain === 'Yes' && (
+            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">Buy Again</span>
+          )}
+        </div>
+
+        {sample.scentProfile && (
+          <p className="text-sm text-gray-500 line-clamp-1">{sample.scentProfile}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SampleForm({ sample, onSave, onCancel }) {
+  const [formData, setFormData] = useState({
+    id: sample?.id || Date.now().toString(),
+    brand: sample?.brand || '',
+    name: sample?.name || '',
+    country: sample?.country || '',
+    concentration: sample?.concentration || '',
+    wantNext: sample?.wantNext || false,
+    buyAgain: sample?.buyAgain || '',
+    gender: sample?.gender || '',
+    ownIt: sample?.ownIt || false,
+    season: sample?.season || [],
+    dayOrNight: sample?.dayOrNight || '',
+    combos: sample?.combos || '',
+    scentProfile: sample?.scentProfile || '',
+    selectedNotes: sample?.selectedNotes || [],
+    issues: sample?.issues || '',
+    cost: sample?.cost || '',
+    dupes: sample?.dupes || '',
+    purchaseLink: sample?.purchaseLink || '',
+    notes: sample?.notes || '',
+    photo: sample?.photo || '',
+    ratings: sample?.ratings || {
+      longevity: 3,
+      sillage: 3,
+      uniqueness: 3,
+      value: 3,
+      overall: 3
+    },
+    dateAdded: sample?.dateAdded || Date.now()
+  });
+
+  const [showNoteSelector, setShowNoteSelector] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Organized scent notes from the user's collection
+  const scentNotes = {
+    'Citrus': ['bergamot', 'lemon', 'lime', 'grapefruit', 'orange', 'mandarin', 'tangerine', 'yuzu', 'neroli', 'bitter orange', 'blood orange'],
+    'Fruity': ['peach', 'pear', 'apple', 'cherry', 'raspberry', 'strawberry', 'blackcurrant', 'apricot', 'plum', 'mango', 'pineapple', 'coconut', 'lychee', 'passionfruit', 'fig', 'melon', 'watermelon', 'guava', 'banana'],
+    'Floral': ['rose', 'jasmine', 'orange blossom', 'tuberose', 'violet', 'iris', 'ylang-ylang', 'magnolia', 'peony', 'lily', 'honeysuckle', 'freesia', 'orchid', 'lotus', 'osmanthus', 'frangipani'],
+    'Sweet/Gourmand': ['vanilla', 'caramel', 'chocolate', 'coffee', 'honey', 'tonka bean', 'praline', 'almond', 'hazelnut', 'pistachio', 'whipped cream', 'sugar', 'marshmallow', 'cake', 'pastry', 'cookies'],
+    'Spicy': ['cinnamon', 'cardamom', 'ginger', 'pepper', 'saffron', 'nutmeg', 'clove', 'star anise', 'chili'],
+    'Woody': ['sandalwood', 'cedar', 'vetiver', 'patchouli', 'oakmoss', 'oud', 'bamboo', 'cypress'],
+    'Earthy/Green': ['tobacco', 'hay', 'tea', 'moss', 'grass', 'basil', 'mint', 'sage', 'lavender', 'eucalyptus', 'tomato leaf', 'rhubarb'],
+    'Warm/Resinous': ['amber', 'musk', 'incense', 'benzoin', 'myrrh', 'leather', 'smoke', 'rum', 'whiskey', 'cognac', 'bourbon'],
+    'Fresh/Aquatic': ['marine', 'ozonic', 'aquatic', 'sea salt', 'seaweed', 'cucumber', 'water lily'],
+    'Other': ['rice', 'milk', 'lactonic', 'powder', 'soap', 'heliotrope', 'cashmere', 'suede', 'ambroxan']
+  };
+
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      console.log('Photo file selected:', file.name, file.size);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        console.log('Photo loaded, data URL length:', e.target.result.length);
+        setFormData({ ...formData, photo: e.target.result });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const toggleNote = (note) => {
+    const currentNotes = formData.selectedNotes || [];
+    const newNotes = currentNotes.includes(note)
+      ? currentNotes.filter(n => n !== note)
+      : [...currentNotes, note];
+    
+    setFormData({ 
+      ...formData, 
+      selectedNotes: newNotes,
+      scentProfile: newNotes.join(', ')
+    });
+  };
+
+  const handleSubmit = async () => {
+    console.log('Form submitted!');
+    console.log('Form data:', formData);
+    console.log('Photo in formData:', !!formData.photo, 'length:', formData.photo?.length);
+    
+    if (!formData.brand || !formData.name) {
+      alert('Please fill in brand and name');
+      return;
+    }
+    
+    console.log('Validation passed, starting save...');
+    setIsSaving(true);
+    
+    try {
+      console.log('Calling onSave with:', formData);
+      await onSave(formData);
+      console.log('onSave completed');
+    } catch (error) {
+      console.error('Error in handleSubmit:', error);
+      alert('Error saving sample: ' + error.message);
+    } finally {
+      setIsSaving(false);
+      console.log('Save process complete');
+    }
+  };
+
+  const ratingLabels = {
+    longevity: 'Longevity',
+    sillage: 'Sillage/Projection',
+    uniqueness: 'Uniqueness',
+    value: 'Value for Money',
+    overall: 'Overall Rating'
+  };
+
+  return (
+    <div className="bg-white rounded-lg shadow-lg p-6 max-w-2xl mx-auto">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-bold text-gray-800">
+          {sample ? 'Edit Sample' : 'Add New Sample'}
+        </h2>
+        <button onClick={onCancel} className="p-2 hover:bg-gray-100 rounded-full">
+          <X className="w-6 h-6" />
+        </button>
+      </div>
+
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Brand *
+            </label>
+            <input
+              type="text"
+              value={formData.brand}
+              onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Perfume Name *
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              required
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Country
+            </label>
+            <input
+              type="text"
+              value={formData.country}
+              onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              placeholder="France, Italy, etc."
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Concentration
+            </label>
+            <select
+              value={formData.concentration}
+              onChange={(e) => setFormData({ ...formData, concentration: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            >
+              <option value="">Select</option>
+              <option value="Parfum">Parfum</option>
+              <option value="EDP">EDP</option>
+              <option value="EDT">EDT</option>
+              <option value="EDC">EDC</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Gender
+            </label>
+            <select
+              value={formData.gender}
+              onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            >
+              <option value="">Select</option>
+              <option value="Masculine">Masculine</option>
+              <option value="Feminine">Feminine</option>
+              <option value="Unisex">Unisex</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Cost
+            </label>
+            <input
+              type="text"
+              value={formData.cost}
+              onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              placeholder="$50, $$, etc."
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Buy Again?
+            </label>
+            <select
+              value={formData.buyAgain}
+              onChange={(e) => setFormData({ ...formData, buyAgain: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            >
+              <option value="">Select</option>
+              <option value="Yes">Yes</option>
+              <option value="Maybe">Maybe</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Season
+            </label>
+            <div className="space-y-2">
+              {['Spring', 'Summer', 'Fall', 'Winter'].map(season => (
+                <label key={season} className="flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={formData.season.includes(season)}
+                    onChange={(e) => {
+                      const newSeasons = e.target.checked
+                        ? [...formData.season, season]
+                        : formData.season.filter(s => s !== season);
+                      setFormData({ ...formData, season: newSeasons });
+                    }}
+                    className="mr-2 rounded text-purple-600 focus:ring-purple-500"
+                  />
+                  <span className="text-sm text-gray-700">{season}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Day or Night?
+            </label>
+            <select
+              value={formData.dayOrNight}
+              onChange={(e) => setFormData({ ...formData, dayOrNight: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            >
+              <option value="">Select</option>
+              <option value="Day">Day</option>
+              <option value="Night">Night</option>
+              <option value="Both">Both</option>
+            </select>
+
+            <div className="mt-4 space-y-2">
+              <label className="flex items-center">
+                <input
+                  type="checkbox"
+                  checked={formData.ownIt}
+                  onChange={(e) => setFormData({ ...formData, ownIt: e.target.checked })}
+                  className="mr-2 rounded text-purple-600 focus:ring-purple-500"
+                />
+                <span className="text-sm text-gray-700">Own It (full bottle)</span>
+              </label>
+              <label className="flex items-center">
+                <input
+                  type="checkbox"
+                  checked={formData.wantNext}
+                  onChange={(e) => setFormData({ ...formData, wantNext: e.target.checked })}
+                  className="mr-2 rounded text-purple-600 focus:ring-purple-500"
+                />
+                <span className="text-sm text-gray-700">Want Next</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div className="flex justify-between items-center mb-2">
+            <label className="block text-sm font-medium text-gray-700">
+              Scent Profile
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowNoteSelector(!showNoteSelector)}
+              className="text-sm text-purple-600 hover:text-purple-700 font-medium"
+            >
+              {showNoteSelector ? 'Hide Note Selector' : 'Select Notes'}
+            </button>
+          </div>
+          
+          {formData.selectedNotes && formData.selectedNotes.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-2 p-3 bg-purple-50 rounded-lg">
+              {formData.selectedNotes.map(note => (
+                <span
+                  key={note}
+                  className="bg-purple-600 text-white px-3 py-1 rounded-full text-sm flex items-center gap-1"
+                >
+                  {note}
+                  <button
+                    type="button"
+                    onClick={() => toggleNote(note)}
+                    className="hover:bg-purple-700 rounded-full p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {showNoteSelector && (
+            <div className="border border-gray-300 rounded-lg p-4 mb-3 max-h-96 overflow-y-auto bg-gray-50">
+              <div className="mb-4 pb-4 border-b border-gray-300">
+                <h4 className="text-sm font-semibold text-gray-700 mb-2">Add Custom Note</h4>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Type a custom note..."
+                    className="flex-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const note = e.target.value.trim();
+                        if (note && !formData.selectedNotes?.includes(note)) {
+                          toggleNote(note);
+                          e.target.value = '';
+                        }
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      const input = e.target.previousElementSibling;
+                      const note = input.value.trim();
+                      if (note && !formData.selectedNotes?.includes(note)) {
+                        toggleNote(note);
+                        input.value = '';
+                      }
+                    }}
+                    className="px-4 py-1.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 text-sm font-medium"
+                  >
+                    Add
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">Press Enter or click Add</p>
+              </div>
+
+              {Object.entries(scentNotes).map(([category, notes]) => (
+                <div key={category} className="mb-4 last:mb-0">
+                  <h4 className="text-sm font-semibold text-gray-700 mb-2">{category}</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {notes.map(note => (
+                      <button
+                        key={note}
+                        type="button"
+                        onClick={() => toggleNote(note)}
+                        className={`px-3 py-1 rounded-full text-sm transition-colors ${
+                          formData.selectedNotes?.includes(note)
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-white text-gray-700 border border-gray-300 hover:border-purple-400'
+                        }`}
+                      >
+                        {note}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <input
+            type="text"
+            value={formData.scentProfile}
+            onChange={(e) => setFormData({ ...formData, scentProfile: e.target.value })}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            placeholder="Or type custom notes..."
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Combos (Layering Notes)
+          </label>
+          <textarea
+            value={formData.combos}
+            onChange={(e) => setFormData({ ...formData, combos: e.target.value })}
+            rows={2}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            placeholder="Works well with..."
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Dupes
+          </label>
+          <input
+            type="text"
+            value={formData.dupes}
+            onChange={(e) => setFormData({ ...formData, dupes: e.target.value })}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            placeholder="Similar to..."
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Purchase Link
+          </label>
+          <input
+            type="url"
+            value={formData.purchaseLink}
+            onChange={(e) => setFormData({ ...formData, purchaseLink: e.target.value })}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            placeholder="https://..."
+          />
+          <p className="text-xs text-gray-500 mt-1">Link to online store or product page</p>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Issues/Concerns
+          </label>
+          <textarea
+            value={formData.issues}
+            onChange={(e) => setFormData({ ...formData, issues: e.target.value })}
+            rows={2}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            placeholder="Too strong, causes headaches, etc."
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            General Notes & Impressions
+          </label>
+          <textarea
+            value={formData.notes}
+            onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+            rows={3}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            placeholder="Your overall thoughts, when you'd wear it, occasions..."
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Photo
+          </label>
+          <div className="flex items-center gap-4">
+            {formData.photo && (
+              <div className="relative w-24 h-24">
+                <img 
+                  src={formData.photo} 
+                  alt="Sample"
+                  className="w-full h-full object-cover rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, photo: '' })}
+                  className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+            <label className="cursor-pointer bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-lg flex items-center gap-2">
+              <Camera className="w-5 h-5" />
+              {formData.photo ? 'Change Photo' : 'Upload Photo'}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="border-t pt-4">
+          <h3 className="text-lg font-semibold text-gray-800 mb-4">Ratings</h3>
+          <div className="space-y-4">
+            {Object.entries(ratingLabels).map(([key, label]) => (
+              <div key={key}>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="text-sm font-medium text-gray-700">{label}</label>
+                  <span className="text-sm text-gray-600">{formData.ratings[key]}/5</span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="5"
+                  value={formData.ratings[key]}
+                  onChange={(e) => setFormData({
+                    ...formData,
+                    ratings: { ...formData.ratings, [key]: parseInt(e.target.value) }
+                  })}
+                  className="w-full"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex gap-3 pt-4">
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSaving}
+            className={`flex-1 py-2 rounded-lg transition-colors ${
+              isSaving 
+                ? 'bg-gray-400 cursor-not-allowed text-white'
+                : 'bg-purple-600 text-white hover:bg-purple-700'
+            }`}
+          >
+            {isSaving ? 'Saving...' : (sample ? 'Update Sample' : 'Add Sample')}
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isSaving}
+            className={`flex-1 py-2 rounded-lg transition-colors ${
+              isSaving
+                ? 'bg-gray-300 cursor-not-allowed text-gray-500'
+                : 'bg-gray-200 text-gray-800 hover:bg-gray-300'
+            }`}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SampleDetail({ sample, onClose, onEdit, onDelete }) {
+  const avgRating = Object.values(sample.ratings).reduce((a, b) => a + b, 0) / Object.values(sample.ratings).length;
+
+  const ratingLabels = {
+    longevity: 'Longevity',
+    sillage: 'Sillage/Projection',
+    uniqueness: 'Uniqueness',
+    value: 'Value for Money',
+    overall: 'Overall Rating'
+  };
+
+  return (
+    <div className="bg-white rounded-lg shadow-lg overflow-hidden max-w-4xl mx-auto">
+      <div className="flex justify-between items-center p-6 border-b">
+        <div>
+          <h2 className="text-3xl font-bold text-gray-800">{sample.brand}</h2>
+          <p className="text-xl text-gray-600">{sample.name}</p>
+          {sample.country && (
+            <p className="text-sm text-gray-500 mt-1">{sample.country}</p>
+          )}
+        </div>
+        <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+          <X className="w-6 h-6" />
+        </button>
+      </div>
+
+      {sample.photo && (
+        <div className="h-80 bg-gray-200">
+          <img 
+            src={sample.photo} 
+            alt={sample.name}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      )}
+
+      <div className="p-6 space-y-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {sample.concentration && (
+            <div>
+              <h3 className="text-xs font-semibold text-gray-500 uppercase mb-1">Concentration</h3>
+              <p className="text-gray-800">{sample.concentration}</p>
+            </div>
+          )}
+          {sample.gender && (
+            <div>
+              <h3 className="text-xs font-semibold text-gray-500 uppercase mb-1">Gender</h3>
+              <p className="text-gray-800">{sample.gender}</p>
+            </div>
+          )}
+          {sample.cost && (
+            <div>
+              <h3 className="text-xs font-semibold text-gray-500 uppercase mb-1">Cost</h3>
+              <p className="text-gray-800">{sample.cost}</p>
+            </div>
+          )}
+          {sample.buyAgain && (
+            <div>
+              <h3 className="text-xs font-semibold text-gray-500 uppercase mb-1">Buy Again?</h3>
+              <p className="text-gray-800">{sample.buyAgain}</p>
+            </div>
+          )}
+          {sample.dayOrNight && (
+            <div>
+              <h3 className="text-xs font-semibold text-gray-500 uppercase mb-1">Day/Night</h3>
+              <p className="text-gray-800">{sample.dayOrNight}</p>
+            </div>
+          )}
+          {sample.season.length > 0 && (
+            <div>
+              <h3 className="text-xs font-semibold text-gray-500 uppercase mb-1">Seasons</h3>
+              <p className="text-gray-800">{sample.season.join(', ')}</p>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {sample.ownIt && (
+            <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium">
+              Own Full Bottle
+            </span>
+          )}
+          {sample.wantNext && (
+            <span className="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-sm font-medium">
+              Want Next
+            </span>
+          )}
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">Overall Rating</h3>
+          <div className="flex items-center gap-2">
+            {[...Array(5)].map((_, i) => (
+              <Star
+                key={i}
+                className={`w-6 h-6 ${i < Math.round(avgRating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+              />
+            ))}
+            <span className="text-lg font-semibold text-gray-700 ml-2">{avgRating.toFixed(1)}/5</span>
+          </div>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold text-gray-500 uppercase mb-3">Detailed Ratings</h3>
+          <div className="space-y-3">
+            {Object.entries(ratingLabels).map(([key, label]) => (
+              <div key={key} className="flex items-center justify-between">
+                <span className="text-gray-700">{label}</span>
+                <div className="flex items-center gap-2">
+                  {[...Array(5)].map((_, i) => (
+                    <Star
+                      key={i}
+                      className={`w-4 h-4 ${i < sample.ratings[key] ? 'fill-purple-400 text-purple-400' : 'text-gray-300'}`}
+                    />
+                  ))}
+                  <span className="text-sm text-gray-600 w-8">{sample.ratings[key]}/5</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {sample.scentProfile && (
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">Scent Profile</h3>
+            {sample.selectedNotes && sample.selectedNotes.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {sample.selectedNotes.map(note => (
+                  <span
+                    key={note}
+                    className="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-sm"
+                  >
+                    {note}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-gray-700">{sample.scentProfile}</p>
+            )}
+          </div>
+        )}
+
+        {sample.notes && (
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">Notes & Impressions</h3>
+            <p className="text-gray-700 whitespace-pre-wrap">{sample.notes}</p>
+          </div>
+        )}
+
+        {sample.combos && (
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">Layering Combinations</h3>
+            <p className="text-gray-700 whitespace-pre-wrap">{sample.combos}</p>
+          </div>
+        )}
+
+        {sample.dupes && (
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">Dupes / Similar To</h3>
+            <p className="text-gray-700">{sample.dupes}</p>
+          </div>
+        )}
+
+        {sample.purchaseLink && (
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">Purchase Link</h3>
+            <a
+              href={sample.purchaseLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-purple-600 hover:text-purple-700 underline"
+            >
+              View Product
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+          </div>
+        )}
+
+        {sample.issues && (
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">Issues / Concerns</h3>
+            <p className="text-gray-700 whitespace-pre-wrap">{sample.issues}</p>
+          </div>
+        )}
+
+        <div className="flex gap-3 pt-4 border-t">
+          <button
+            onClick={onEdit}
+            className="flex-1 bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 flex items-center justify-center gap-2 transition-colors"
+          >
+            <Edit2 className="w-4 h-4" />
+            Edit
+          </button>
+          <button
+            onClick={onDelete}
+            className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 flex items-center justify-center gap-2 transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InventoryTable({ samples, onView, onEdit, onDelete }) {
+  return (
+    <div className="bg-white rounded-lg shadow-md overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="bg-purple-600 text-white">
+            <tr>
+              <th className="px-4 py-3 text-left text-sm font-semibold">Photo</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold">Brand</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold">Name</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold">Scent Profile</th>
+              <th className="px-4 py-3 text-center text-sm font-semibold">Rating</th>
+              <th className="px-4 py-3 text-center text-sm font-semibold">Own It</th>
+              <th className="px-4 py-3 text-center text-sm font-semibold">Want Next</th>
+              <th className="px-4 py-3 text-center text-sm font-semibold">Buy Again</th>
+              <th className="px-4 py-3 text-center text-sm font-semibold">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200">
+            {samples.map(sample => {
+              const avgRating = Object.values(sample.ratings).reduce((a, b) => a + b, 0) / Object.values(sample.ratings).length;
+              return (
+                <tr 
+                  key={sample.id} 
+                  className="hover:bg-gray-50 cursor-pointer"
+                  onClick={() => onView(sample)}
+                >
+                  <td className="px-4 py-3">
+                    <div className="w-16 h-16 rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center">
+                      {sample.photo ? (
+                        <img 
+                          src={sample.photo} 
+                          alt={sample.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Camera className="w-6 h-6 text-gray-400" />
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-sm font-medium text-gray-800">{sample.brand}</td>
+                  <td className="px-4 py-3 text-sm text-gray-700">{sample.name}</td>
+                  <td className="px-4 py-3 text-sm text-gray-600">
+                    {sample.selectedNotes && sample.selectedNotes.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {sample.selectedNotes.slice(0, 3).map(note => (
+                          <span key={note} className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded text-xs">
+                            {note}
+                          </span>
+                        ))}
+                        {sample.selectedNotes.length > 3 && (
+                          <span className="text-xs text-gray-500">+{sample.selectedNotes.length - 3}</span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="line-clamp-1">{sample.scentProfile || '-'}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                      <span className="text-sm font-medium">{avgRating.toFixed(1)}</span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {sample.ownIt ? (
+                      <span className="inline-block w-2 h-2 bg-green-500 rounded-full"></span>
+                    ) : (
+                      <span className="inline-block w-2 h-2 bg-gray-300 rounded-full"></span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {sample.wantNext ? (
+                      <span className="inline-block w-2 h-2 bg-purple-500 rounded-full"></span>
+                    ) : (
+                      <span className="inline-block w-2 h-2 bg-gray-300 rounded-full"></span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center text-sm">
+                    {sample.buyAgain === 'Yes' && <span className="text-green-600">✓</span>}
+                    {sample.buyAgain === 'Maybe' && <span className="text-yellow-600">?</span>}
+                    {sample.buyAgain === 'No' && <span className="text-red-600">✗</span>}
+                    {!sample.buyAgain && <span className="text-gray-400">-</span>}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEdit(sample);
+                        }}
+                        className="p-1 hover:bg-purple-100 rounded"
+                        title="Edit"
+                      >
+                        <Edit2 className="w-4 h-4 text-purple-600" />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(sample.id);
+                        }}
+                        className="p-1 hover:bg-red-100 rounded"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-4 h-4 text-red-600" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="px-4 py-3 bg-gray-50 text-sm text-gray-600 border-t">
+        Total: {samples.length} sample{samples.length !== 1 ? 's' : ''}
+      </div>
+    </div>
+  );
+}
+
+        // Render the app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<PerfumeTracker />);
+    </script>
+</body>
+</html>
